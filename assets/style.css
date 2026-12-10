@@ -48,9 +48,11 @@ nav a{transition:color .2s}nav a:hover{color:var(--text)}
 .blob{position:absolute;border-radius:50%;filter:blur(248.85px);pointer-events:none}
 .blob.b2{z-index:4;left:calc(50% - 720px + 546px);top:75px;width:235px;height:235px;background:rgba(99,182,242,.5)}
 .blob.b1{z-index:5;left:calc(50% - 720px + 126px);top:-79px;width:381px;height:381px;background:rgba(196,99,242,.5)}
-/* z6: horizontal line */
-.hline{position:absolute;z-index:6;left:50%;bottom:105px;width:1795px;height:1px;transform:translateX(-50%);
-  background:linear-gradient(90deg,#d9d9d9,#737373);opacity:.2;pointer-events:none}
+/* z6: horizontal line — lives inside .name as a zero-size inline-block, so its top edge is the text baseline
+   at every font size; the ::before draws the full-width line from there (clipped by .hero's overflow) */
+.hline{display:inline-block;width:0;height:0;vertical-align:baseline;position:relative;z-index:6;pointer-events:none}
+.hline::before{content:"";position:absolute;top:0;left:-100vw;width:200vw;height:1px;
+  background:linear-gradient(90deg,#d9d9d9,#737373) fixed;opacity:.2}
 /* z7: vertical lines */
 .lines{position:absolute;z-index:7;left:50%;top:0;width:1200px;height:650px;transform:translateX(-50%);pointer-events:none}
 .lines span{position:absolute;top:0;width:1px;height:100%;background:linear-gradient(rgba(217,217,217,.2),rgba(115,115,115,.2))}
@@ -73,10 +75,17 @@ nav a{transition:color .2s}nav a:hover{color:var(--text)}
 .below>section,.below>footer{position:relative;z-index:1}
 
 /* about */
-.about{display:grid;grid-template-columns:544px 1fr;gap:60px;align-items:end;justify-content:space-between}
-.about p{font-size:20px;color:var(--text-50);margin:0}
+/* two rows: row 1 holds the "My Arsenal" label (right column only); row 2 holds the intro (left) and the card (right),
+   so the stamps sit level with the card's top edge and the paragraph ends level with its bottom edge */
+.about{display:grid;grid-template-columns:544px 1fr;grid-template-rows:auto 1fr;column-gap:60px;row-gap:0;align-items:stretch;justify-content:space-between}
+.about>div:first-child{grid-column:1;grid-row:2;display:flex;flex-direction:column;justify-content:space-between}
+.arsenal{display:contents}
+.arsenal h3,.arsenal .chips{grid-column:2}
+.arsenal h3{grid-row:1}
+.arsenal .chips{grid-row:2}
+.about p{font-size:20px;color:var(--text-50);margin:0 0 -3px} /* -3px: the last line's text, not its line box, ends on the card's bottom edge */
 .about p b{font-weight:400;color:var(--text)}
-.stamps{display:flex;margin-bottom:30px}
+.stamps{display:flex;margin:10px 0 30px} /* top margin: the tilted stamps stick out ~10px, so this lines their top edge up with the card */
 .stamp{position:relative;width:112px;margin-right:-16px;display:block;transform:rotate(var(--rot,0deg))}
 .stamp:nth-child(1){--rot:12deg}.stamp:nth-child(2){--rot:-8deg}.stamp:nth-child(3){--rot:12deg}
 .stamp:hover{z-index:2}
@@ -97,11 +106,32 @@ nav a{transition:color .2s}nav a:hover{color:var(--text)}
 .arsenal h3{font-size:24px;font-weight:500;margin:0 0 30px}
 .chips{display:flex;flex-wrap:wrap;gap:20px 16px;padding:30px;border:1px solid var(--line);border-radius:30px;background:rgba(255,255,255,.02)}
 .chip{padding:8px 19px;border-radius:22px;border:1px solid var(--line-2);background:var(--chip);color:var(--text-50);transition:.2s}
-.chip.on,.chip:hover{border-color:#fff;color:var(--text)}
+.chip.on,.chip:hover,.chip:focus-visible{border-color:#fff;color:var(--text)}
+/* skills stage: one active pill on top with its note below, the rest lie scattered on the floor.
+   JS adds .stage and drives --x/--y/--r per pill; without JS the chips just wrap normally. */
+.chip{outline:none;cursor:pointer;user-select:none;-webkit-tap-highlight-color:transparent}
+.chip:focus-visible{border-color:#fff;color:var(--text)}
+.chips.stage{display:block;position:relative;overflow:hidden;padding:0;transition:height .45s cubic-bezier(.3,.8,.3,1)}
+.chips.stage .chip{position:absolute;left:0;top:0;margin:0;white-space:nowrap;
+  transform:translate(var(--x,0px),calc(var(--y,0px) + var(--lift,0px))) rotate(var(--r,0deg));
+  transition:transform .8s cubic-bezier(.34,1.5,.5,1),opacity .3s,border-color .2s,color .2s,background .2s;will-change:transform}
+.chips.stage.noanim,.chips.stage.noanim .chip{transition:none}
+/* floor pills are moved every frame by the physics loop, so their transform must never be transitioned */
+.chips.stage .chip.phys{transition:opacity .3s,border-color .2s,color .2s,background .2s;cursor:pointer}
+.chips.stage .chip.on{z-index:3;border-color:#fff;color:var(--text);background:rgba(255,255,255,.1)}
+.chips.stage .chip.on{padding-left:34px}
+.chips.stage .chip.on::before{content:"";position:absolute;left:16px;top:50%;width:8px;height:8px;margin-top:-4px;border-radius:50%;
+  background:#34d27b;box-shadow:0 0 0 0 rgba(52,210,123,.6);animation:dot-pulse 2s ease-out infinite}
+@keyframes dot-pulse{0%{box-shadow:0 0 0 0 rgba(52,210,123,.55)}70%,100%{box-shadow:0 0 0 8px rgba(52,210,123,0)}}
+@media (prefers-reduced-motion:reduce){.chips.stage .chip.on::before{animation:none}}
+.chip-desc{position:absolute;left:30px;margin:0;color:var(--text);font-size:17px;line-height:1.45;transition:opacity .16s}
+.chip-desc .caret{display:inline-block;width:2px;height:1.05em;margin-left:2px;vertical-align:text-bottom;background:#34d27b;animation:caret-blink .8s steps(1) infinite}
+@keyframes caret-blink{50%{opacity:0}}
+@media (prefers-reduced-motion:reduce){.chips.stage,.chips.stage .chip{transition:none!important}}
 
 /* works */
 .works h2{font-size:24px;font-weight:400;margin:0 0 48px}
-.work{display:flex;align-items:baseline;gap:12px 24px;flex-wrap:wrap;padding:32px 0 32px 100px;border-top:1px solid var(--line);transition:opacity .25s}
+.work{display:flex;align-items:baseline;gap:12px 24px;flex-wrap:wrap;padding:32px 100px 32px 100px;border-top:1px solid var(--line);transition:opacity .25s}
 .work:last-child{border-bottom:1px solid var(--line)}
 .works:hover .work{opacity:.4}.works .work:hover{opacity:1}
 .work h3{font-size:clamp(32px,4vw,48px);font-weight:400;margin:0 auto 0 0;color:var(--text)}
@@ -109,7 +139,7 @@ nav a{transition:color .2s}nav a:hover{color:var(--text)}
 .work p{flex-basis:100%;font-size:20px;color:var(--text-50);margin:0}
 /* two-line description: sits under the title, left aligned. On hover-capable screens it is collapsed and the row grows to reveal it; elsewhere it is always shown */
 .work .desc{flex-basis:100%;display:grid;grid-template-rows:1fr}
-.work .desc>span{display:block;min-height:0;overflow:hidden;max-width:380px;font-size:16px;line-height:1.4;color:var(--text-50)}
+.work .desc>span{display:block;min-height:0;overflow:hidden;max-width:380px;font-size:16px;line-height:1.4;color:rgba(220,220,220,.85)}
 @media(hover:hover){
   .work .desc{grid-template-rows:0fr;margin-top:-12px;opacity:0;transition:grid-template-rows .45s cubic-bezier(.2,.8,.2,1),margin-top .45s cubic-bezier(.2,.8,.2,1),opacity .3s}
   .work:hover .desc,.work:focus-visible .desc{grid-template-rows:1fr;margin-top:0;opacity:1}
@@ -209,12 +239,19 @@ footer{padding:40px 0 60px;color:var(--text-40);font-size:14px}
 
 @media(max-width:900px){
   nav .links{display:none}.ext{gap:20px}
-  .about{grid-template-columns:1fr}
+  .about{grid-template-columns:1fr;grid-template-rows:none}
+  .about>div:first-child{grid-row:auto;margin-bottom:60px}
+  .arsenal h3,.arsenal .chips{grid-column:1;grid-row:auto}
   .work,.job{padding-left:0}
+  .work{padding-right:0}
   .job{flex-wrap:wrap}.job p{width:100%}
-  /* mobile hero: text keeps its desktop position (bottom-left); illustration is centred and scaled to fit */
-  .hero{min-height:calc(min(400px,85vw) * .97 + 220px)}
-  .portrait{right:auto;left:50%;transform:translateX(-50%);width:min(400px,85vw);opacity:1}
+  /* mobile hero: shorter, text sits near the bottom edge; illustration is centred and scaled to fit */
+  .hero{min-height:calc(min(400px,85vw) * .97 + 130px)}
+  .title{bottom:24px}
+  .stamp{width:72px;margin-right:-10px}
+  .stamps{margin-bottom:20px}
+  .name{font-size:clamp(30px,9vw,90px);white-space:nowrap}
+  .portrait{right:auto;left:calc(50% + 6vw);transform:translateX(-50%);width:min(400px,85vw);opacity:1}
 }
 @media(max-width:560px){.brand span,.ext a:first-child{display:none}.pill{font-size:18px}}
 
@@ -235,3 +272,39 @@ footer{padding:40px 0 60px;color:var(--text-40);font-size:14px}
 .nextwork{display:flex;justify-content:space-between;gap:24px;flex-wrap:wrap;padding:60px 0;border-top:1px solid var(--line)}
 .nextwork a{font-size:clamp(28px,4vw,48px);color:var(--text)}.nextwork small{display:block;font-size:16px;color:var(--text-50)}
 @media(max-width:900px){.cs-sec{grid-template-columns:1fr;gap:20px}}
+
+/* hero portrait: the filled illustration sits on top of a line-art skeleton. Hovering (or touching) the portrait
+   erases the fill around the pointer for a few seconds (mask set from JS), exposing the skeleton behind it */
+.portrait{aspect-ratio:605/588}
+.portrait .fill{position:absolute;left:0;top:0;width:100%;height:100%;display:block;z-index:1;-webkit-mask-composite:source-in;mask-composite:intersect}
+.portrait .scan{display:none}
+.portrait .skel{position:absolute;left:0;top:0;width:100%;height:100%;overflow:visible} /* traced from the filled illustration itself, so it lines up exactly */
+.portrait .skel path{stroke:#fff;stroke-width:.9px;stroke-linejoin:round;vector-effect:non-scaling-stroke;stroke-linecap:round;filter:drop-shadow(0 0 3px rgba(190,170,255,.8))}
+
+
+/* password-protected case study: everything except the gate is hidden until unlocked; the home page flags it up front */
+.gate{display:none}
+.gated body>*:not(.gate){display:none!important}
+.gated .gate{display:flex}
+.gate{min-height:100vh;align-items:center;justify-content:center;padding:24px;background:var(--bg,#0c0c0c)}
+.gate-card{max-width:440px;width:100%;text-align:center;display:flex;flex-direction:column;align-items:center;gap:14px}
+.gate-card svg{color:var(--text-60,#aaa)}
+.gate-card h1{font-size:28px;font-weight:500;margin:4px 0 0;line-height:1.2}
+.gate-card p{margin:0;color:var(--text-60,#aaa);font-size:16px;line-height:1.5}
+.gate-card a{color:var(--text,#fff);text-decoration:underline;text-underline-offset:3px}
+.gate-row{display:flex;gap:10px;width:100%;margin-top:8px}
+.pw-field{position:relative;flex:1;min-width:0;display:flex}
+.pw-field input{flex:1;min-width:0;width:100%;padding-right:48px!important}
+.gate-row .pw-toggle{font-size:0;position:absolute;right:6px;top:50%;transform:translateY(-50%);width:36px;height:36px;display:grid;place-items:center;border:0;border-radius:8px;background:transparent;color:#bdbdbd;cursor:pointer;padding:0}
+.gate-row .pw-toggle:hover,.gate-row .pw-toggle:focus-visible{color:#fff;background:rgba(255,255,255,.08);outline:none}
+.pw-toggle .eye-off{display:none}.pw-toggle.on .eye-on{display:none}.pw-toggle.on .eye-off{display:block}
+.gate-row input{flex:1;min-width:0;font:inherit;font-size:16px;color:var(--text,#fff);background:rgba(255,255,255,.06);border:1px solid var(--line-2,rgba(255,255,255,.2));border-radius:12px;padding:13px 16px;outline:none}
+.gate-row input:focus{border-color:rgba(255,255,255,.6)}
+.gate-row button{font:inherit;font-size:16px;font-weight:500;color:#0c0c0c;background:#fff;border:0;border-radius:12px;padding:0 22px;cursor:pointer}
+.gate .gate-err{color:#ff8a8a;font-size:14px}
+.gate-back{font-size:14px;color:var(--text-50,#888)!important;text-decoration:none!important;margin-top:6px}
+.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)}
+
+/* the show/hide eye only appears while the field is hovered or focused (focus keeps it available on touch and keyboard) */
+.gate-row .pw-toggle{opacity:0;pointer-events:none;transition:opacity .15s}
+.pw-field:hover .pw-toggle,.pw-field:focus-within .pw-toggle{opacity:1;pointer-events:auto}

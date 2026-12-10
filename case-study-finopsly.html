@@ -10,8 +10,59 @@
 <link rel="preconnect" href="https://api.fontshare.com">
 <link rel="stylesheet" href="https://api.fontshare.com/v2/css?f[]=clash-display@400,500,600&display=swap">
 <link rel="stylesheet" href="assets/style.css">
+<script>var ok=false;try{ok=sessionStorage.getItem("fo-unlocked")==="1"}catch(e){}if(!ok)document.documentElement.classList.add("gated")</script>
 </head>
 <body>
+<main class="gate" id="gate">
+  <form class="gate-card" id="gate-form" autocomplete="off">
+    <svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4.5" y="10.5" width="15" height="10" rx="2.5"/><path d="M8 10.5V8a4 4 0 0 1 8 0v2.5"/></svg>
+    <h1>This case study is password protected</h1>
+    <p>FinOpsly is a confidential, ongoing project. Enter the password to view it, or <a href="index.html#contact">request access</a> and I'll share it with you.</p>
+    <label class="sr" for="gate-pw">Password</label>
+    <div class="gate-row"><div class="pw-field"><input id="gate-pw" type="password" placeholder="Password" required autofocus><button type="button" class="pw-toggle" id="pw-toggle" aria-label="Show password" aria-pressed="false"><svg class="eye-on" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/></svg><svg class="eye-off" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 3l18 18M10.6 6.2A10.7 10.7 0 0 1 12 6c6.4 0 10 6 10 6a17 17 0 0 1-3.2 3.9M6.5 7.6C3.8 9.3 2 12 2 12s3.6 7 10 7c1.7 0 3.2-.4 4.5-1"/><path d="M9.9 9.9a3 3 0 0 0 4.2 4.2"/></svg></button></div><button type="submit">Unlock</button></div>
+    <p class="gate-err" id="gate-err" role="alert" hidden>That password isn't right. Please try again.</p>
+    <a class="gate-back" href="index.html#work">← Back to selected works</a>
+  </form>
+</main>
+<script>
+/* Soft gate: a deterrent for casual visitors, not real security (this is a static site; the page content is still in the HTML).
+   To change the password: node -e "console.log(require('crypto').createHash('sha256').update('NEW PASSWORD').digest('hex'))" and paste the result below. */
+(function(){
+  var HASH='6b7f582e381c485a97f8dc2250ca5de564f3b5c58d2e387eff7d34257e7bb895', form=document.getElementById('gate-form'), pw=document.getElementById('gate-pw'), err=document.getElementById('gate-err');
+  function unlock(){ try{ sessionStorage.setItem('fo-unlocked','1'); }catch(e){} document.documentElement.classList.remove('gated'); window.scrollTo(0,0); }
+  /* tiny SHA-256 so the gate also works where crypto.subtle is unavailable (e.g. plain http) */
+  function sha256(s){
+    var K=[],H=[],i,j,w=[],m=unescape(encodeURIComponent(s)),l=m.length*8,b=[];
+    function R(x,n){return (x>>>n)|(x<<(32-n))}
+    var p=0,c={};for(var n=2;p<64;n++){if(!c[n]){for(i=n*n;i<313;i+=n)c[i]=1;K[p]=(Math.pow(n,1/3)*4294967296)|0;if(p<8)H[p]=(Math.pow(n,.5)*4294967296)|0;p++}}
+    for(i=0;i<m.length;i++)b[i>>2]|=m.charCodeAt(i)<<(24-(i%4)*8);
+    b[l>>5]|=128<<(24-l%32);b[(((l+64)>>9)<<4)+15]=l;
+    for(j=0;j<b.length;j+=16){
+      var v=H.slice(0);
+      for(i=0;i<64;i++){
+        if(i<16)w[i]=b[j+i]|0; else {var s0=R(w[i-15],7)^R(w[i-15],18)^(w[i-15]>>>3),s1=R(w[i-2],17)^R(w[i-2],19)^(w[i-2]>>>10);w[i]=(w[i-16]+s0+w[i-7]+s1)|0}
+        var t1=(v[7]+(R(v[4],6)^R(v[4],11)^R(v[4],25))+((v[4]&v[5])^(~v[4]&v[6]))+K[i]+w[i])|0,t2=((R(v[0],2)^R(v[0],13)^R(v[0],22))+((v[0]&v[1])^(v[0]&v[2])^(v[1]&v[2])))|0;
+        v=[(t1+t2)|0,v[0],v[1],v[2],(v[3]+t1)|0,v[4],v[5],v[6]];
+      }
+      for(i=0;i<8;i++)H[i]=(H[i]+v[i])|0;
+    }
+    return H.map(function(x){return ('00000000'+(x>>>0).toString(16)).slice(-8)}).join('');
+  }
+  function hash(s){
+    if(window.crypto&&crypto.subtle) return crypto.subtle.digest('SHA-256',new TextEncoder().encode(s)).then(function(buf){return Array.from(new Uint8Array(buf)).map(function(b){return b.toString(16).padStart(2,'0')}).join('')});
+    return Promise.resolve(sha256(s));
+  }
+  var tog=document.getElementById('pw-toggle');
+  tog.addEventListener('click',function(){
+    var show=pw.type==='password'; pw.type=show?'text':'password';
+    tog.classList.toggle('on',show); tog.setAttribute('aria-pressed',show); tog.setAttribute('aria-label',show?'Hide password':'Show password'); pw.focus();
+  });
+  form.addEventListener('submit',function(e){
+    e.preventDefault();
+    hash(pw.value.trim().toLowerCase()).then(function(hex){ if(hex===HASH) unlock(); else { err.hidden=false; pw.select(); } });
+  });
+})();
+</script>
 <nav>
   <div class="pblur" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i><i></i></div><div class="wrap">
   <a class="brand" href="index.html"><img src="assets/logo.svg" alt="" width="40" height="40"><span>UX PORTFOLIO</span></a>
